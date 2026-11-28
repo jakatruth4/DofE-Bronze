@@ -60,15 +60,3 @@ For example, given an instruction like *"Refactor `main.py` to use a class"*, th
 * **Month 6 - Testing, Refinement, and Sign-Off:** Test across real coding tasks, fix edge cases, document findings in `/docs` and complete assessor review.
 
 ---
-
-## Repository Structure
-
-```text
-├── src/
-│   ├── agent/          # Agent loop, prompt/message state, and orchestration
-│   ├── api/            # LLM REST API client and request/response handling
-│   ├── tools/          # File read/write/patch, search, and shell command tools
-│   ├── acp/            # Agent Client Protocol integration
-│   └── lsp/            # Language Server Protocol client and diagnostics
-├── docs/               # Notes, diagrams, and testing captures
-└── README.md           # Project overview, architecture, and setup guide
