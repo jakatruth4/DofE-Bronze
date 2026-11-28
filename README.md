@@ -50,13 +50,3 @@ For example, given an instruction like *"Refactor `main.py` to use a class"*, th
 
 ---
 
-## 6-Month Timeline
-
-* **Month 1 - Project Setup and REST API Client:** Initialize the repository, define project layout, and connect to an LLM REST API with basic prompt/response handling.
-* **Month 2 - Tool Calling and Agent Loop:** Define tool schemas, implement file and command tools, and build the iterative think-act-observe loop.
-* **Month 3 - File Editing, Diffs, and Safety:** Refine file modification workflows, error handling, and command execution guardrails.
-* **Month 4 - Interactive Mode:** Build a responsive interactive mode supporting multi-step tasks, session flow, and user feedback.
-* **Month 5 - ACP and LSP Integration:** Add ACP support and wire in LSP server capabilities for code diagnostics and context.
-* **Month 6 - Testing, Refinement, and Sign-Off:** Test across real coding tasks, fix edge cases, document findings in `/docs` and complete assessor review.
-
----
