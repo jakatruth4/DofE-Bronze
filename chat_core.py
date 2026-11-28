@@ -25,7 +25,7 @@ def save_memory(memory):
         json.dump(memory, f, indent=2)
 
 
-def extract_facts(memory, user_message, reply):
+def extract_facts(memory, user_message, reply, model=MODEL):
     prompt = (
         "You maintain a short memory about the USER only.\n"
         f"Existing memory (JSON): {json.dumps(memory)}\n\n"
@@ -40,7 +40,7 @@ def extract_facts(memory, user_message, reply):
         f"User: {user_message}\nAssistant: {reply}"
     )
     response = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         messages=[{"role": "user", "content": prompt}],
     )
     text = response.choices[0].message.content.strip()
@@ -50,16 +50,16 @@ def extract_facts(memory, user_message, reply):
         return {}
 
 
-def chat(message):
+def chat(message, model=MODEL):
     memory = load_memory()
     response = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": f"You are a helpful assistant. Use this memory about the user when relevant: {json.dumps(memory)}"},
             {"role": "user", "content": message},
         ],
     )
     reply = response.choices[0].message.content
-    memory.update(extract_facts(memory, message, reply))
+    memory.update(extract_facts(memory, message, reply, model))
     save_memory(memory)
     return reply
