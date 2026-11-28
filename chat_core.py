@@ -2,11 +2,14 @@ import json
 import os
 from dotenv import load_dotenv
 from groq import Groq
+import sys
+sys.stdin.reconfigure(encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8")
 
 load_dotenv()
 client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
-MEMORY_FILE = "memory.json"
+MEMORY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "memory.json")
 MODEL = "openai/gpt-oss-20b"
 
 
@@ -22,12 +25,18 @@ def save_memory(memory):
         json.dump(memory, f, indent=2)
 
 
-def extract_facts(user_message, reply):
+def extract_facts(memory, user_message, reply):
     prompt = (
-        "From the exchange below, extract only durable facts worth remembering "
-        "long-term (names, preferences, project details). "
-        "Reply with a JSON object only, no other text. "
-        "If there is nothing worth remembering, reply with {}.\n\n"
+        "You maintain a short memory about the USER only.\n"
+        f"Existing memory (JSON): {json.dumps(memory)}\n\n"
+        "From the exchange below, extract only facts the USER states about themselves "
+        "(name, preferences, personal details, lasting goals).\n"
+        "Rules:\n"
+        "- Reuse an existing key if it matches the fact. Do not create a new key for a fact already stored.\n"
+        "- Ignore anything about the assistant, code, projects, or APIs.\n"
+        "- Ignore temporary or one-off requests.\n"
+        "- Reply with a JSON object containing only new or changed facts. Reply with {} if there are none.\n"
+        "- No other text.\n\n"
         f"User: {user_message}\nAssistant: {reply}"
     )
     response = client.chat.completions.create(
@@ -45,9 +54,12 @@ def chat(message):
     memory = load_memory()
     response = client.chat.completions.create(
         model=MODEL,
-        messages=[{"role": "user", "content": f"memory (in JSON): {memory} user prompt: {message}"}],
+        messages=[
+            {"role": "system", "content": f"You are a helpful assistant. Use this memory about the user when relevant: {json.dumps(memory)}"},
+            {"role": "user", "content": message},
+        ],
     )
     reply = response.choices[0].message.content
-    memory.update(extract_facts(message, reply))
+    memory.update(extract_facts(memory, message, reply))
     save_memory(memory)
     return reply

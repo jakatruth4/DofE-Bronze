@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./App.css";
+import { invoke } from "@tauri-apps/api/core";
 
 type Message = { role: "user" | "bot"; text: string };
 
@@ -7,16 +8,14 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
 
-  function send() {
+  async function send() {
     const text = input.trim();
     if (!text) return;
-    setMessages([
-      ...messages,
-      { role: "user", text },
-      { role: "bot", text: "(fake reply)" },
-    ]);
+    setMessages([...messages, { role: "user", text }]);
     setInput("");
-  }
+    const reply = await invoke<string>("ask_python", { message: text });
+    setMessages((prev) => [...prev, { role: "bot", text: reply }]);
+}
 
   return (
     <main className="chat">
