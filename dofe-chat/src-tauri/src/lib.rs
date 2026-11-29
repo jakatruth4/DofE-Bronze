@@ -7,9 +7,13 @@ fn greet(name: &str) -> String {
 #[tauri::command]
 fn ask_python(message: String) -> Result<String, String> {
     use std::io::Write;
+    use std::path::PathBuf;
+
+    let script_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../chat_stdin.py");
 
     let mut child = std::process::Command::new("python")
-        .arg(r"C:\Users\jack\Desktop\Scholarship and DofE\DofE-Bronze\chat_stdin.py")
+        .arg(script_path)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
