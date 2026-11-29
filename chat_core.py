@@ -3,9 +3,7 @@ import os
 from dotenv import load_dotenv
 from groq import Groq
 import sys
-from datetime import datetime
-import urllib.parse
-import urllib.request
+import subprocess
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -53,59 +51,76 @@ def extract_facts(memory, user_message, reply, model=MODEL):
         return {}
 
 
-def get_current_time():
-    return datetime.now().isoformat(timespec="seconds")
+def read_file(path, **kwargs):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except Exception as e:
+        return f"Error: {e}"
 
 
-def get_weather(city, **kwargs):
-    query = urllib.parse.urlencode({"name": city, "count": 1})
-    with urllib.request.urlopen(f"https://geocoding-api.open-meteo.com/v1/search?{query}") as r:
-        results = json.load(r).get("results")
-    if not results:
-        return f"Could not find a place called {city}."
-    place = results[0]
-    query = urllib.parse.urlencode({
-        "latitude": place["latitude"],
-        "longitude": place["longitude"],
-        "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
-    })
-    with urllib.request.urlopen(f"https://api.open-meteo.com/v1/forecast?{query}") as r:
-        current = json.load(r)["current"]
-    return json.dumps({"place": f"{place['name']}, {place.get('country', '')}", **current})
+def write_file(path, content, **kwargs):
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+        return f"Wrote {len(content)} characters to {path}"
+    except Exception as e:
+        return f"Error: {e}"
 
 
-TOOL_FUNCTIONS = {"get_current_time": get_current_time, "get_weather": get_weather}
+def list_files(path=".", **kwargs):
+    try:
+        return "\n".join(sorted(os.listdir(path)))
+    except Exception as e:
+        return f"Error: {e}"
+
+
+def run_command(command, **kwargs):
+    if input(f"Run `{command}`? [y/N] ").strip().lower() != "y":
+        return "User declined to run the command."
+    result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=60)
+    return f"exit code {result.returncode}\n{result.stdout}{result.stderr}"[-4000:]
+
+
+TOOL_FUNCTIONS = {
+    "read_file": read_file,
+    "write_file": write_file,
+    "list_files": list_files,
+    "run_command": run_command,
+}
+
+
+def _tool(name, description, properties, required):
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": properties, "required": required},
+        },
+    }
+
 
 TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "get_current_time",
-            "description": "Get the current local date and time.",
-            "parameters": {"type": "object", "properties": {}},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "get_weather",
-            "description": "Get the current weather for a city. weather_code uses WMO codes (0 = clear, 1-3 = cloudy, 61-65 = rain, 95 = thunderstorm).",
-            "parameters": {
-                "type": "object",
-                "properties": {"city": {"type": "string", "description": "City name, e.g. Jakarta"}},
-                "required": ["city"],
-            },
-        },
-    },
+    _tool("read_file", "Read a text file.", {"path": {"type": "string"}}, ["path"]),
+    _tool("write_file", "Create or overwrite a file with the given content.",
+          {"path": {"type": "string"}, "content": {"type": "string"}}, ["path", "content"]),
+    _tool("list_files", "List files in a directory.", {"path": {"type": "string"}}, []),
+    _tool("run_command", "Run a shell command. The user is asked y/N automatically before it runs, so call this directly; never ask for permission in your reply.",
+          {"command": {"type": "string"}}, ["command"]),
 ]
+
+
+HISTORY = []
 
 
 def chat(message, model=MODEL):
     memory = load_memory()
+    HISTORY.append({"role": "user", "content": message})
     messages = [
         {"role": "system", "content": f"You are a helpful assistant. Use this memory about the user when relevant: {json.dumps(memory)}"},
-        {"role": "user", "content": message},
-    ]
+    ] + HISTORY[-20:]
     response = client.chat.completions.create(
         model=model,
         messages=messages,
@@ -127,6 +142,7 @@ def chat(message, model=MODEL):
         msg = response.choices[0].message
 
     reply = msg.content
+    HISTORY.append({"role": "assistant", "content": reply or ""})
     memory.update(extract_facts(memory, message, reply, model))
     save_memory(memory)
     return reply
